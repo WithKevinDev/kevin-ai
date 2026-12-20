@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kevin Ai</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #0f172a; color: #e2e8f0;
+    display: flex; justify-content: center; min-height: 100dvh;
+  }
+  .app { width: 100%; max-width: 760px; display: flex; flex-direction: column; height: 100dvh; }
+  header {
+    padding: 16px 20px; display: flex; align-items: center; gap: 12px;
+    border-bottom: 1px solid #1e293b; background: #111827;
+  }
+  .avatar {
+    width: 42px; height: 42px; border-radius: 50%; flex: none;
+    background: #2563eb; display: grid; place-items: center;
+    font-size: 20px; font-weight: 700; color: white;
+  }
+  header h1 { font-size: 18px; }
+  header p { font-size: 13px; color: #94a3b8; }
+  #status { font-size: 12px; color: #facc15; }
+  #status.online { color: #4ade80; }
+  .spacer { flex: 1; }
+  button { cursor: pointer; border: none; font: inherit; }
+  #clearBtn { background: #1e293b; color: #cbd5e1; padding: 8px 12px; border-radius: 8px; font-size: 13px; }
+  #clearBtn:hover { background: #334155; }
+
+  #chat { flex: 1; overflow-y: auto; padding: 20px 16px; display: flex; flex-direction: column; gap: 14px; }
+  .row { display: flex; gap: 10px; max-width: 88%; }
+  .row.user { align-self: flex-end; flex-direction: row-reverse; }
+  .bubble {
+    padding: 11px 15px; border-radius: 18px; line-height: 1.5; font-size: 15px;
+    white-space: pre-wrap; word-wrap: break-word;
+  }
+  .bot .bubble { background: #1e293b; border-bottom-left-radius: 4px; }
+  .user .bubble { background: #2563eb; color: white; border-bottom-right-radius: 4px; }
+  .mini-avatar {
+    width: 32px; height: 32px; border-radius: 50%; flex: none; display: grid;
+    place-items: center; font-size: 13px; font-weight: 700; background: #2563eb; color: white;
+  }
+  .user .mini-avatar { background: #475569; }
+  .typing { color: #94a3b8; font-style: italic; }
+
+  .chips { padding: 0 16px 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { background: #1e293b; color: #cbd5e1; padding: 7px 12px; border-radius: 999px; font-size: 13px; }
+  .chip:hover { background: #334155; }
+
+  form { display: flex; gap: 10px; padding: 14px 16px 18px; border-top: 1px solid #1e293b; background: #111827; }
+  input {
+    flex: 1; padding: 13px 15px; border-radius: 999px; border: 1px solid #334155;
+    background: #0f172a; color: #e2e8f0; font-size: 15px; outline: none;
+  }
+  input:focus { border-color: #2563eb; }
+  #sendBtn { background: #2563eb; color: white; padding: 0 22px; border-radius: 999px; font-weight: 600; }
+  #sendBtn:hover { background: #1d4ed8; }
+  #sendBtn:disabled { opacity: .5; cursor: wait; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="avatar">AI</div>
+    <div>
+      <h1>Kevin Ai</h1>
+      <p id="status">Connecting...</p>
+    </div>
+    <div class="spacer"></div>
+    <button id="clearBtn" type="button">Clear chat</button>
+  </header>
+
+  <main id="chat"></main>
+
+  <div class="chips">
+    <button class="chip" type="button">Say hello</button>
+    <button class="chip" type="button">Tell me a joke</button>
+    <button class="chip" type="button">What can you do?</button>
+    <button class="chip" type="button">Explain AI simply</button>
+    <button class="chip" type="button">Write a haiku about the moon</button>
+  </div>
+
+  <form id="form">
+    <input id="input" placeholder="Type a message..." autocomplete="off" autofocus>
+    <button id="sendBtn" type="submit">Send</button>
+  </form>
+</div>
+
+<script>
+  // ====== Settings you can change ======
+  const AI_NAME = "Kevin Ai"; // <-- change your AI's name here
+
+  const chatEl = document.getElementById("chat");
+  const formEl = document.getElementById("form");
+  const inputEl = document.getElementById("input");
+  const sendBtn = document.getElementById("sendBtn");
+  const statusEl = document.getElementById("status");
+
+  let history = []; // remembers the conversation
+
+  function setStatus(text, online) {
+    statusEl.textContent = text;
+    statusEl.className = online ? "online" : "";
+  }
+
+  function addMessage(text, who) {
+    const row = document.createElement("div");
+    row.className = "row " + who;
+
+    const avatar = document.createElement("div");
+    avatar.className = "mini-avatar";
+    avatar.textContent = who === "bot" ? "AI" : "You";
+
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    bubble.textContent = text; // textContent is safe: no HTML injection
+
+    row.append(avatar, bubble);
+    chatEl.appendChild(row);
+    chatEl.scrollTop = chatEl.scrollHeight;
+    return bubble;
+  }
+
+  // ----- Offline brain: works with no internet, no API -----
+  function offlineReply(raw) {
+    const t = raw.toLowerCase();
+    const now = new Date();
+    if (/(^|\b)(hi|hello|hey)\b/.test(t)) return `Hello! I'm ${AI_NAME}. How can I help you today?`;
+    if (t.includes("your name") || t.includes("who are you")) return `I'm ${AI_NAME}, a chatbot you created. Nice to meet you!`;
+    if (t.includes("joke")) return "Why did the computer go to the doctor?\n\nBecause it had a virus!";
+    if (t.includes("time")) return "It's " + now.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}) + " right now.";
+    if (t.includes("date") || t.includes("today")) return "Today is " + now.toLocaleDateString([], {weekday: "long", year: "numeric", month: "long", day: "numeric"}) + ".";
+    if (t.includes("what can you do") || t === "help") return "I can chat, answer questions, tell jokes, write poems and stories, and explain things simply. Try asking me something!";
+    if (t.includes("thank")) return "You're welcome!";
+    if (t.includes("bye")) return "Goodbye! Come back and chat anytime.";
+    if (t.includes("explain ai") || t.includes("what is ai")) return "AI is software that learns patterns from examples, so it can answer questions and do tasks that normally need a human brain.\n\nThink of it like a very fast student that has read millions of books.";
+    return "I'm offline in backup mode right now, so I understood only simple things like hello, joke, time, and help.\n\nOpen me with the server (python3 server.py) or check your internet, and I can answer almost anything.";
+  }
+
+  function buildPrompt(userText) {
+    const recent = history.slice(-6)
+      .map(m => (m.role === "user" ? "User" : "Assistant") + ": " + m.content)
+      .join("\n");
+    return "You are " + AI_NAME + ", a friendly AI assistant. Answer simply, clearly, and helpfully.\n\n" +
+           (recent ? recent + "\n" : "") + "User: " + userText + "\nAssistant:";
+  }
+
+  async function fetchWithTimeout(url, options, ms) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), ms || 30000);
+    try { return await fetch(url, { ...options, signal: ctrl.signal }); }
+    finally { clearTimeout(timer); }
+  }
+
+  // Try 1: local server.py (best). Try 2: free AI API direct. Try 3: offline brain.
+  async function getAIReply(userText) {
+    const prompt = buildPrompt(userText);
+
+    if (location.protocol.startsWith("http")) {
+      try {
+        const res = await fetchWithTimeout("/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: userText, history: history })
+        });
+        const data = await res.json();
+        if (data.reply) { setStatus("Online - real AI", true); return data.reply; }
+      } catch (e) { /* fall through */ }
+    }
+
+    try {
+      const url = "https://text.pollinations.ai/" + encodeURIComponent(prompt) + "?model=openai";
+      const res = await fetchWithTimeout(url, {}, 30000);
+      if (!res.ok) throw new Error("API error " + res.status);
+      const text = (await res.text()).trim();
+      if (text.startsWith("Free limit reached")) throw new Error("Rate limited");
+      if (text) { setStatus("Online - real AI", true); return text; }
+    } catch (e) { /* fall through */ }
+
+    setStatus("Offline backup mode", false);
+    return offlineReply(userText);
+  }
+
+  async function send(text) {
+    const userText = text.trim();
+    if (!userText) return;
+
+    addMessage(userText, "user");
+    history.push({ role: "user", content: userText });
+
+    const typingBubble = addMessage("Thinking...", "bot");
+    typingBubble.classList.add("typing");
+    sendBtn.disabled = true;
+
+    const reply = await getAIReply(userText);
+
+    typingBubble.textContent = reply;
+    typingBubble.classList.remove("typing");
+    history.push({ role: "assistant", content: reply });
+    chatEl.scrollTop = chatEl.scrollHeight;
+    sendBtn.disabled = false;
+    inputEl.focus();
+  }
+
+  formEl.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const text = inputEl.value;
+    inputEl.value = "";
+    send(text);
+  });
+
+  document.querySelectorAll(".chip").forEach(chip => {
+    chip.addEventListener("click", () => send(chip.textContent));
+  });
+
+  document.getElementById("clearBtn").addEventListener("click", () => {
+    history = [];
+    chatEl.innerHTML = "";
+    addMessage("Hi! I'm " + AI_NAME + ". Ask me anything.", "bot");
+  });
+
+  setStatus("Ready", true);
+  addMessage("Hi! I'm " + AI_NAME + ", your first AI chatbot.\n\nType a message below, or tap a suggestion.", "bot");
+</script>
+</body>
+</html>
