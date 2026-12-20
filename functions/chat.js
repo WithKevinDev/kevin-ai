@@ -52,7 +52,6 @@ export async function onRequestPost({ env, request }) {
       const generated = await env.AI.run(IMAGE_MODEL, {
         prompt: prompt.slice(0, 2048),
         steps: 4,
-        seed: Math.floor(Math.random() * 2_000_000_000),
       });
       if (!generated?.image) throw new Error("Image model returned no image");
       return json({ image: `data:image/jpeg;charset=utf-8;base64,${generated.image}`, provider: "cloudflare" });
