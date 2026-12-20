@@ -72,6 +72,8 @@
   .tool-button:hover { background:#252a3a; }
   #generateBtn { width:auto; padding:0 11px; font-size:12px; }
   #generateBtn.selected { background:#332948; color:#e4caff; }
+  #editBtn { width:auto; padding:0 11px; font-size:12px; }
+  #editBtn.selected { background:#243744; color:#b6edff; }
   #sendBtn { width:40px; height:40px; flex:none; border:0; border-radius:12px; background:#7861dd; color:white; font-size:17px; }
   #sendBtn:hover { background:#8a72ed; }
   #sendBtn:disabled { opacity:.5; cursor:wait; }
@@ -96,7 +98,7 @@
     #chat { padding:18px 13px; }
     .composer-wrap { padding:0 10px 12px; }
     .row { max-width:96%; }
-    #generateBtn { padding:0 8px; }
+    #generateBtn,#editBtn { padding:0 8px; }
   }
 </style>
 </head>
@@ -127,9 +129,10 @@
         <input id="fileInput" type="file" accept="image/*">
         <input id="input" placeholder="Nhắn Kevin bất cứ điều gì…" autocomplete="off" aria-label="Tin nhắn">
         <button class="tool-button" id="generateBtn" type="button" aria-pressed="false" title="Bật chế độ tạo ảnh">🎨 Tạo ảnh</button>
+        <button class="tool-button" id="editBtn" type="button" aria-pressed="false" title="Đính kèm ảnh rồi mô tả cách bạn muốn sửa">🪄 Sửa ảnh</button>
         <button id="sendBtn" type="submit" aria-label="Gửi">➤</button>
       </form>
-      <div class="hint">Gửi ảnh để Kevin xem cùng bạn, hoặc bật “Tạo ảnh” rồi mô tả điều bạn muốn ✨</div>
+      <div class="hint">Đính kèm ảnh để Kevin xem hoặc sửa, hay chọn “Tạo ảnh” để bắt đầu từ mô tả ✨</div>
     </div>
   </main>
 </div>
@@ -142,9 +145,10 @@
   const statusEl = document.getElementById("status");
   const fileInput = document.getElementById("fileInput");
   const generateBtn = document.getElementById("generateBtn");
+  const editBtn = document.getElementById("editBtn");
   const attachmentPreview = document.getElementById("attachmentPreview");
   let selectedImage = "";
-  let generating = false;
+  let composerMode = "chat";
   let state = loadState();
 
   function id() { return crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2); }
@@ -209,7 +213,7 @@
       const welcome = document.createElement("div"); welcome.className = "welcome";
       const emoji = document.createElement("div"); emoji.className = "welcome-emoji"; emoji.textContent = "🌟";
       const title = document.createElement("h2"); title.textContent = "Chào bạn! Mình là Kevin AI";
-      const copy = document.createElement("p"); copy.textContent = "Mình sẵn sàng trò chuyện, cùng bạn xem ảnh hoặc tạo một bức ảnh mới. Bạn muốn bắt đầu bằng điều gì nhỉ? 😊";
+      const copy = document.createElement("p"); copy.textContent = "Mình sẵn sàng trò chuyện, xem ảnh, sửa ảnh cùng bạn hoặc tạo một bức ảnh mới. Bạn muốn bắt đầu bằng điều gì nhỉ? 😊";
       welcome.append(emoji, title, copy); chatEl.append(welcome);
     } else for (const message of chat.messages) appendMessage(message);
     chatEl.scrollTop = chatEl.scrollHeight;
@@ -248,33 +252,50 @@
     attachmentPreview.classList.add("visible");
   }
   function clearAttachment() { selectedImage = ""; fileInput.value = ""; attachmentPreview.classList.remove("visible"); }
+  async function shrinkImage(data, limit = 500) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onerror = () => reject(new Error("Mình chưa chuẩn bị được ảnh để sửa."));
+      image.onload = () => {
+        const scale = Math.min(1, limit / Math.max(image.width, image.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+        canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.82));
+      };
+      image.src = data;
+    });
+  }
   async function askAI(chat, text, image, mode) {
-    const response = await fetch("/chat", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ action:mode === "image" ? "generate-image" : "chat", message:text, image:image || "", history:chat.messages.slice(0, -1).filter(m => !m.image).slice(-10).map(m => ({role:m.role, content:m.content})) }) });
+    const response = await fetch("/chat", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ action:mode === "image" ? "generate-image" : mode === "edit" ? "edit-image" : "chat", message:text, image:image || "", history:chat.messages.slice(0, -1).filter(m => !m.image).slice(-10).map(m => ({role:m.role, content:m.content})) }) });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "Kevin chưa trả lời được, bạn thử lại nhé.");
     return data;
   }
   async function send() {
-    const text = inputEl.value.trim(); const image = selectedImage; const mode = generating ? "image" : "chat";
+    const text = inputEl.value.trim(); const image = selectedImage; const mode = composerMode;
     if (!text && !image) return;
+    if (mode === "edit" && !image) { setStatus("Đính kèm ảnh bạn muốn sửa trước nha 🖼️", false); return; }
     const chat = activeChat(); if (!chat) return;
-    const userText = text || (image ? "Kevin ơi, xem bức ảnh này cùng mình nhé!" : "");
-    const shownText = mode === "image" ? `🎨 Tạo ảnh: ${userText}` : userText;
-    chat.messages.push({ role:"user", content:shownText, ...(image && mode === "chat" ? {image, alt:"Ảnh bạn gửi"} : {}) });
+    const userText = text || (image ? mode === "edit" ? "Giúp mình chỉnh ảnh này nhé!" : "Kevin ơi, xem bức ảnh này cùng mình nhé!" : "");
+    const shownText = mode === "image" ? `🎨 Tạo ảnh: ${userText}` : mode === "edit" ? `🪄 Sửa ảnh: ${userText}` : userText;
+    const shownImage = image && mode !== "image" ? mode === "edit" ? await shrinkImage(image) : image : "";
+    chat.messages.push({ role:"user", content:shownText, ...(shownImage ? {image:shownImage, alt:mode === "edit" ? "Ảnh gốc cần chỉnh sửa" : "Ảnh bạn gửi"} : {}) });
     if (chat.title === "Chat mới") chat.title = userText.slice(0, 34) + (userText.length > 34 ? "…" : "");
     inputEl.value = ""; clearAttachment(); save(); render();
-    const bubble = appendMessage({role:"assistant", content: mode === "image" ? "Đang vẽ cho bạn… ✨" : "Để Kevin nghĩ một chút nha… 💭"}); bubble.classList.add("typing");
-    sendBtn.disabled = true; generateBtn.disabled = true; setStatus(mode === "image" ? "Đang tạo ảnh…" : "Đang trò chuyện…", false);
+    const bubble = appendMessage({role:"assistant", content: mode === "image" ? "Đang vẽ cho bạn… ✨" : mode === "edit" ? "Đang chỉnh ảnh cho bạn… 🪄" : "Để Kevin nghĩ một chút nha… 💭"}); bubble.classList.add("typing");
+    sendBtn.disabled = true; generateBtn.disabled = true; editBtn.disabled = true; setStatus(mode === "image" ? "Đang tạo ảnh…" : mode === "edit" ? "Đang sửa ảnh…" : "Đang trò chuyện…", false);
     try {
-      const result = await askAI(chat, userText, mode === "chat" ? image : "", mode);
-      const responseMessage = mode === "image" ? { role:"assistant", content:"Xong rồi nè! Mình tạo bức ảnh này cho bạn 🎨✨", image:result.image, alt:userText } : { role:"assistant", content:result.reply };
+      const result = await askAI(chat, userText, mode === "image" ? "" : shownImage, mode);
+      const responseMessage = mode === "chat" ? { role:"assistant", content:result.reply } : { role:"assistant", content:mode === "edit" ? "Đã chỉnh xong cho bạn nè 🪄✨" : "Xong rồi nè! Mình tạo bức ảnh này cho bạn 🎨✨", image:result.image, alt:userText };
       chat.messages.push(responseMessage); save();
       if (activeChat()?.id === chat.id) render();
       setStatus("Đang hoạt động · Cloudflare AI", true);
     } catch (error) {
       bubble.classList.remove("typing"); bubble.textContent = `Ôi, lần này mình chưa làm được 😥\n${error.message}`;
       setStatus("Chưa kết nối được AI", false);
-    } finally { sendBtn.disabled = false; generateBtn.disabled = false; inputEl.focus(); }
+    } finally { sendBtn.disabled = false; generateBtn.disabled = false; editBtn.disabled = false; inputEl.focus(); }
   }
 
   document.getElementById("form").addEventListener("submit", event => { event.preventDefault(); send(); });
@@ -289,11 +310,20 @@
     try { showAttachment(await readAndResize(file), file.name); }
     catch (error) { setStatus(error.message, false); clearAttachment(); }
   });
-  generateBtn.addEventListener("click", () => {
-    generating = !generating; generateBtn.classList.toggle("selected", generating); generateBtn.setAttribute("aria-pressed", String(generating));
-    inputEl.placeholder = generating ? "Mô tả bức ảnh bạn muốn tạo…" : "Nhắn Kevin bất cứ điều gì…";
-    if (generating) { clearAttachment(); inputEl.focus(); }
-  });
+  function setComposerMode(mode) {
+    composerMode = composerMode === mode ? "chat" : mode;
+    const imageMode = composerMode === "image";
+    const editMode = composerMode === "edit";
+    generateBtn.classList.toggle("selected", imageMode);
+    editBtn.classList.toggle("selected", editMode);
+    generateBtn.setAttribute("aria-pressed", String(imageMode));
+    editBtn.setAttribute("aria-pressed", String(editMode));
+    inputEl.placeholder = imageMode ? "Mô tả bức ảnh bạn muốn tạo…" : editMode ? "Mô tả thay đổi bạn muốn làm…" : "Nhắn Kevin bất cứ điều gì…";
+    if (imageMode) clearAttachment();
+    inputEl.focus();
+  }
+  generateBtn.addEventListener("click", () => setComposerMode("image"));
+  editBtn.addEventListener("click", () => setComposerMode("edit"));
   setStatus("Sẵn sàng trò chuyện", true); render();
 </script>
 </body>

@@ -4,6 +4,7 @@ const AI_NAME = "Kevin AI";
 const TEXT_MODEL = "@cf/meta/llama-3.2-3b-instruct";
 const VISION_MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct";
 const IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell";
+const EDIT_MODEL = "@cf/black-forest-labs/flux-2-klein-4b";
 const MAX_IMAGE_CHARS = 5_500_000;
 
 function json(body, status = 200) {
@@ -40,12 +41,17 @@ function systemPrompt() {
 export async function onRequestPost({ env, request }) {
   try {
     const data = await request.json().catch(() => ({}));
-    const action = data.action === "generate-image" ? "generate-image" : "chat";
+    const action = ["generate-image", "edit-image"].includes(data.action) ? data.action : "chat";
     const prompt = String(data.message || "").trim();
     if (!prompt) return json({ error: "Hãy viết điều bạn muốn hỏi hoặc mô tả ảnh nhé 🙂" }, 400);
     if (prompt.length > 4000) return json({ error: "Tin nhắn hơi dài. Bạn rút gọn còn dưới 4.000 ký tự nhé." }, 413);
     if (!env.AI || typeof env.AI.run !== "function") {
       return json({ error: "AI trên Cloudflare chưa sẵn sàng. Bạn thử lại sau nhé." }, 503);
+    }
+
+    const image = typeof data.image === "string" ? data.image : "";
+    if (image && (!image.startsWith("data:image/") || image.length > MAX_IMAGE_CHARS)) {
+      return json({ error: "Ảnh chưa đúng định dạng hoặc quá lớn. Hãy chọn ảnh nhỏ hơn 4 MB nhé." }, 413);
     }
 
     if (action === "generate-image") {
@@ -57,11 +63,28 @@ export async function onRequestPost({ env, request }) {
       return json({ image: `data:image/jpeg;charset=utf-8;base64,${generated.image}`, provider: "cloudflare" });
     }
 
-    const history = getHistory(data.history);
-    const image = typeof data.image === "string" ? data.image : "";
-    if (image && (!image.startsWith("data:image/") || image.length > MAX_IMAGE_CHARS)) {
-      return json({ error: "Ảnh chưa đúng định dạng hoặc quá lớn. Hãy chọn ảnh nhỏ hơn 4 MB nhé." }, 413);
+    if (action === "edit-image") {
+      if (!image) return json({ error: "Bạn đính kèm ảnh muốn sửa trước nha 🖼️" }, 400);
+      const match = image.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([\s\S]+)$/);
+      if (!match) return json({ error: "Ảnh chưa đúng định dạng để chỉnh sửa." }, 400);
+      const bytes = Uint8Array.from(atob(match[2]), (char) => char.charCodeAt(0));
+      const form = new FormData();
+      form.append("prompt", prompt.slice(0, 2048));
+      form.append("input_image_0", new Blob([bytes], { type: match[1] }), "reference-image.jpg");
+      form.append("width", "1024");
+      form.append("height", "768");
+      const multipart = new Response(form);
+      const generated = await env.AI.run(EDIT_MODEL, {
+        multipart: {
+          body: multipart.body,
+          contentType: multipart.headers.get("content-type"),
+        },
+      });
+      if (!generated?.image) throw new Error("Image editing model returned no image");
+      return json({ image: `data:image/jpeg;charset=utf-8;base64,${generated.image}`, provider: "cloudflare" });
     }
+
+    const history = getHistory(data.history);
 
     const messages = [
       { role: "system", content: systemPrompt() },
