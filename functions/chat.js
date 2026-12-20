@@ -1,25 +1,22 @@
-// Cloudflare Pages Function: POST /chat
-// Browser -> this function (in Cloudflare) -> AI -> back to browser.
-// Primary AI: Cloudflare Workers AI (free tier, bound as env.AI in wrangler.toml)
-// Backup AI:  Pollinations free service (no API key)
+// Kevin AI chat, image understanding, and image generation for Cloudflare Pages.
 
-const AI_NAME = "Kevin Ai";
-const AI_MODELS = [
-  "@cf/meta/llama-3.2-3b-instruct",
-  "@cf/openai/gpt-oss-20b",
-];
+const AI_NAME = "Kevin AI";
+const TEXT_MODEL = "@cf/meta/llama-3.2-3b-instruct";
+const VISION_MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct";
+const IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell";
+const MAX_IMAGE_CHARS = 5_500_000;
 
-function json(obj, status = 200) {
-  return new Response(JSON.stringify(obj), {
+function json(body, status = 200) {
+  return new Response(JSON.stringify(body), {
     status,
     headers: {
-      "Content-Type": "application/json",
-      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
     },
   });
 }
 
-export async function onRequestOptions() {
+export function onRequestOptions() {
   return new Response(null, {
     headers: {
       "Access-Control-Allow-Origin": "*",
@@ -29,62 +26,64 @@ export async function onRequestOptions() {
   });
 }
 
-export async function onRequestPost(context) {
-  const { env, request } = context;
+function getHistory(value) {
+  if (!Array.isArray(value)) return [];
+  return value.slice(-10)
+    .filter((item) => item && (item.role === "user" || item.role === "assistant") && typeof item.content === "string")
+    .map((item) => ({ role: item.role, content: item.content.slice(0, 4000) }));
+}
+
+function systemPrompt() {
+  return `You are ${AI_NAME}, Kevin's cheerful, thoughtful AI companion. Sound warm, lively, curious, and natural, like a kind human conversational partner. Reply in the language the user uses. Use emojis naturally when they add warmth (usually 1–3, not in every sentence). Be expressive and encouraging without being fake or overly gushy. Keep a normal chat reply concise, and give more detail when asked. Be honest when unsure.`;
+}
+
+export async function onRequestPost({ env, request }) {
   try {
     const data = await request.json().catch(() => ({}));
-    const message = String(data.message || "").trim();
-    if (!message) return json({ error: "Empty message" }, 400);
-
-    const rawHistory = Array.isArray(data.history) ? data.history : [];
-    const history = rawHistory.slice(-10).filter(
-      (m) => m && (m.role === "user" || m.role === "assistant") && m.content
-    );
-
-    // 1) Cloudflare Workers AI (primary)
-    if (env.AI && typeof env.AI.run === "function") {
-      const messages = [
-        { role: "system", content: `You are ${AI_NAME}, a friendly AI assistant. Answer simply, clearly, and helpfully.` },
-        ...history.map((m) => ({ role: m.role, content: String(m.content) })),
-        { role: "user", content: message },
-      ];
-      for (const model of AI_MODELS) {
-        try {
-          const result = await env.AI.run(model, {
-            messages,
-            max_tokens: 512,
-            temperature: 0.7,
-          });
-          const reply = String(result?.response || "").trim();
-          if (reply) return json({ reply, provider: "cloudflare" });
-        } catch (e) {
-          // model unavailable in this account/region -> try the next one
-        }
-      }
+    const action = data.action === "generate-image" ? "generate-image" : "chat";
+    const prompt = String(data.message || "").trim();
+    if (!prompt) return json({ error: "Hãy viết điều bạn muốn hỏi hoặc mô tả ảnh nhé 🙂" }, 400);
+    if (prompt.length > 4000) return json({ error: "Tin nhắn hơi dài. Bạn rút gọn còn dưới 4.000 ký tự nhé." }, 413);
+    if (!env.AI || typeof env.AI.run !== "function") {
+      return json({ error: "AI trên Cloudflare chưa sẵn sàng. Bạn thử lại sau nhé." }, 503);
     }
 
-    // 2) Pollinations free service (backup, no API key)
-    const recent = history
-      .slice(-6)
-      .map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.content}`)
-      .join("\n");
-    const prompt =
-      `You are ${AI_NAME}, a friendly AI assistant. Answer simply, clearly, and helpfully.\n\n` +
-      (recent ? recent + "\n" : "") +
-      `User: ${message}\nAssistant:`;
-
-    const url =
-      "https://text.pollinations.ai/" +
-      encodeURIComponent(prompt) +
-      "?model=openai";
-
-    const upstream = await fetch(url, { headers: { "User-Agent": "KevinAi/1.0" } });
-    const text = (await upstream.text()).trim();
-    if (!upstream.ok || !text || text.startsWith("Free limit reached")) {
-      return json({ error: "AI service unavailable" }, 502);
+    if (action === "generate-image") {
+      const generated = await env.AI.run(IMAGE_MODEL, {
+        prompt: prompt.slice(0, 2048),
+        steps: 4,
+        seed: Math.floor(Math.random() * 2_000_000_000),
+      });
+      if (!generated?.image) throw new Error("Image model returned no image");
+      return json({ image: `data:image/jpeg;charset=utf-8;base64,${generated.image}`, provider: "cloudflare" });
     }
-    return json({ reply: text, provider: "backup" });
-  } catch (e) {
-    return json({ error: String(e) }, 502);
+
+    const history = getHistory(data.history);
+    const image = typeof data.image === "string" ? data.image : "";
+    if (image && (!image.startsWith("data:image/") || image.length > MAX_IMAGE_CHARS)) {
+      return json({ error: "Ảnh chưa đúng định dạng hoặc quá lớn. Hãy chọn ảnh nhỏ hơn 4 MB nhé." }, 413);
+    }
+
+    const messages = [
+      { role: "system", content: systemPrompt() },
+      ...history,
+      {
+        role: "user",
+        content: image
+          ? [
+              { type: "text", text: prompt || "Hãy xem và nói cho mình biết điều thú vị trong bức ảnh này nhé." },
+              { type: "image_url", image_url: { url: image } },
+            ]
+          : prompt,
+      },
+    ];
+    const model = image ? VISION_MODEL : TEXT_MODEL;
+    const result = await env.AI.run(model, { messages, max_tokens: 700, temperature: 0.85 });
+    const reply = String(result?.response || "").trim();
+    if (!reply) throw new Error("AI returned no reply");
+    return json({ reply, provider: "cloudflare" });
+  } catch (error) {
+    console.error("Kevin AI request failed", error);
+    return json({ error: "Kevin đang gặp trục trặc khi trả lời. Bạn thử lại sau một chút nha 💛" }, 502);
   }
 }

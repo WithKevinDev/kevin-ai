@@ -1,229 +1,300 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="vi">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Kevin Ai</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10131e">
+<title>Kevin AI</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    background: #0f172a; color: #e2e8f0;
-    display: flex; justify-content: center; min-height: 100dvh;
+  :root { color-scheme: dark; font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background:#10131e; color:#eef0f7; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100dvh; }
+  button,input { font:inherit; }
+  button { color:inherit; cursor:pointer; }
+  .layout { min-height:100dvh; display:grid; grid-template-columns:260px minmax(0,1fr); }
+  aside { padding:18px 12px; background:#0b0e17; border-right:1px solid #252a39; display:flex; flex-direction:column; gap:18px; }
+  .brand { display:flex; align-items:center; gap:11px; padding:2px 8px 8px; }
+  .brand-icon,.avatar { display:grid; place-items:center; border-radius:15px; background:linear-gradient(145deg,#8c68ff,#4e79ff); color:white; font-weight:800; }
+  .brand-icon { width:38px; height:38px; font-size:17px; }
+  .brand-name { font-size:16px; font-weight:750; }
+  .brand-caption { margin-top:3px; color:#9299ad; font-size:12px; }
+  .side-actions { display:grid; gap:8px; }
+  .side-button,.project-button,.chat-button { border:1px solid #252a39; border-radius:11px; background:#141824; text-align:left; }
+  .side-button { width:100%; padding:11px 12px; font-size:13px; }
+  .side-button:hover,.project-button:hover,.chat-button:hover { background:#1b2030; border-color:#39415a; }
+  .project-heading { display:flex; justify-content:space-between; align-items:center; padding:0 6px; color:#8f97ab; font-size:11px; text-transform:uppercase; letter-spacing:.09em; }
+  .tiny-button { width:27px; height:27px; border:0; border-radius:8px; background:transparent; color:#aeb5c8; font-size:18px; }
+  .tiny-button:hover { background:#202538; }
+  #projects { display:grid; gap:7px; }
+  .project-button { display:flex; align-items:center; gap:8px; width:100%; padding:9px 10px; font-size:13px; color:#d5d9e6; }
+  .project-button.active { background:#242039; border-color:#514477; }
+  .project-dot { width:8px; height:8px; flex:none; border-radius:50%; background:#8d70ff; }
+  .chats-title { margin:2px 6px 6px; color:#8f97ab; font-size:11px; text-transform:uppercase; letter-spacing:.09em; }
+  #chats { display:grid; gap:5px; }
+  .chat-button { width:100%; overflow:hidden; padding:9px 10px; white-space:nowrap; text-overflow:ellipsis; font-size:13px; color:#aeb5c8; background:transparent; border-color:transparent; }
+  .chat-button.active { color:white; background:#1b2030; }
+  .side-note { margin-top:auto; padding:10px 8px 2px; color:#747c90; font-size:11px; line-height:1.55; }
+  main { min-width:0; display:flex; flex-direction:column; min-height:100dvh; }
+  header { min-height:70px; padding:13px 22px; display:flex; align-items:center; gap:12px; border-bottom:1px solid #252a39; background:rgba(16,19,30,.94); }
+  .avatar { width:39px; height:39px; flex:none; border-radius:14px; font-size:15px; }
+  .head-copy { min-width:0; }
+  h1 { margin:0; font-size:15px; font-weight:700; }
+  #status { margin-top:4px; color:#9299ad; font-size:12px; }
+  #status.online { color:#72d8a4; }
+  .head-spacer { flex:1; }
+  .header-button { border:1px solid #30364a; border-radius:10px; padding:8px 11px; background:#171b28; font-size:12px; }
+  .header-button:hover { background:#22283a; }
+  #chat { flex:1; width:min(820px,100%); margin:0 auto; padding:26px 22px; display:flex; flex-direction:column; gap:16px; }
+  .welcome { margin:auto 0; padding:30px 12px; text-align:center; color:#a4abc0; }
+  .welcome h2 { margin:10px 0 7px; color:#f0f1f7; font-size:25px; }
+  .welcome p { margin:0; line-height:1.6; font-size:14px; }
+  .welcome-emoji { font-size:35px; }
+  .row { display:flex; align-items:flex-start; gap:10px; max-width:90%; }
+  .row.user { align-self:flex-end; flex-direction:row-reverse; }
+  .mini-avatar { width:30px; height:30px; flex:none; display:grid; place-items:center; border-radius:11px; background:#5b49a7; font-size:11px; font-weight:700; }
+  .user .mini-avatar { background:#343b51; font-size:10px; }
+  .bubble { min-width:0; padding:11px 14px; border-radius:16px; background:#1b2030; font-size:14px; line-height:1.65; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .user .bubble { border-bottom-right-radius:5px; background:#3e55b5; }
+  .bot .bubble { border-bottom-left-radius:5px; }
+  .bubble img.message-image { display:block; max-width:min(100%,520px); max-height:430px; margin:4px 0 8px; border-radius:12px; object-fit:contain; }
+  .bubble img.message-image:last-child { margin-bottom:0; }
+  .typing { color:#a8aec0; }
+  .composer-wrap { width:min(820px,100%); margin:0 auto; padding:0 22px 18px; }
+  .attachment-preview { display:none; align-items:center; gap:10px; margin:0 0 9px; color:#b6bdd0; font-size:12px; }
+  .attachment-preview.visible { display:flex; }
+  #previewImage { width:46px; height:46px; border:1px solid #343a50; border-radius:9px; object-fit:cover; }
+  .remove-image { border:0; border-radius:7px; padding:5px 8px; background:#202538; font-size:11px; }
+  form { display:flex; align-items:center; gap:8px; min-height:58px; padding:8px; border:1px solid #343a4e; border-radius:17px; background:#171b28; box-shadow:0 8px 32px #0002; }
+  form:focus-within { border-color:#6957ba; }
+  #input { min-width:0; flex:1; border:0; outline:0; background:transparent; color:#eef0f7; padding:9px 8px; font-size:14px; }
+  #input::placeholder { color:#7e869a; }
+  .tool-button { width:39px; height:39px; flex:none; border:0; border-radius:12px; background:transparent; color:#bec4d5; font-size:17px; }
+  .tool-button:hover { background:#252a3a; }
+  #generateBtn { width:auto; padding:0 11px; font-size:12px; }
+  #generateBtn.selected { background:#332948; color:#e4caff; }
+  #sendBtn { width:40px; height:40px; flex:none; border:0; border-radius:12px; background:#7861dd; color:white; font-size:17px; }
+  #sendBtn:hover { background:#8a72ed; }
+  #sendBtn:disabled { opacity:.5; cursor:wait; }
+  .hint { margin:8px 4px 0; text-align:center; color:#6f778a; font-size:11px; }
+  #fileInput { display:none; }
+  @media(max-width:700px) {
+    .layout { grid-template-columns:1fr; }
+    aside { padding:10px 12px; border-right:0; border-bottom:1px solid #252a39; gap:9px; }
+    .brand { padding:0 4px; }
+    .brand-caption,.side-note { display:none; }
+    .side-actions { display:flex; }
+    .side-button { flex:1; padding:9px; }
+    .project-heading { padding:0 4px; }
+    #projects { display:flex; overflow:auto; }
+    .project-button { width:auto; flex:none; }
+    #chats { display:flex; overflow:auto; }
+    .chats-title { margin:0 4px; }
+    .chat-button { width:auto; max-width:180px; }
+    main { min-height:calc(100dvh - 190px); }
+    header { min-height:62px; padding:10px 13px; }
+    .header-button { padding:7px 9px; }
+    #chat { padding:18px 13px; }
+    .composer-wrap { padding:0 10px 12px; }
+    .row { max-width:96%; }
+    #generateBtn { padding:0 8px; }
   }
-  .app { width: 100%; max-width: 760px; display: flex; flex-direction: column; height: 100dvh; }
-  header {
-    padding: 16px 20px; display: flex; align-items: center; gap: 12px;
-    border-bottom: 1px solid #1e293b; background: #111827;
-  }
-  .avatar {
-    width: 42px; height: 42px; border-radius: 50%; flex: none;
-    background: #2563eb; display: grid; place-items: center;
-    font-size: 20px; font-weight: 700; color: white;
-  }
-  header h1 { font-size: 18px; }
-  header p { font-size: 13px; color: #94a3b8; }
-  #status { font-size: 12px; color: #facc15; }
-  #status.online { color: #4ade80; }
-  .spacer { flex: 1; }
-  button { cursor: pointer; border: none; font: inherit; }
-  #clearBtn { background: #1e293b; color: #cbd5e1; padding: 8px 12px; border-radius: 8px; font-size: 13px; }
-  #clearBtn:hover { background: #334155; }
-
-  #chat { flex: 1; overflow-y: auto; padding: 20px 16px; display: flex; flex-direction: column; gap: 14px; }
-  .row { display: flex; gap: 10px; max-width: 88%; }
-  .row.user { align-self: flex-end; flex-direction: row-reverse; }
-  .bubble {
-    padding: 11px 15px; border-radius: 18px; line-height: 1.5; font-size: 15px;
-    white-space: pre-wrap; word-wrap: break-word;
-  }
-  .bot .bubble { background: #1e293b; border-bottom-left-radius: 4px; }
-  .user .bubble { background: #2563eb; color: white; border-bottom-right-radius: 4px; }
-  .mini-avatar {
-    width: 32px; height: 32px; border-radius: 50%; flex: none; display: grid;
-    place-items: center; font-size: 13px; font-weight: 700; background: #2563eb; color: white;
-  }
-  .user .mini-avatar { background: #475569; }
-  .typing { color: #94a3b8; font-style: italic; }
-
-  .chips { padding: 0 16px 10px; display: flex; gap: 8px; flex-wrap: wrap; }
-  .chip { background: #1e293b; color: #cbd5e1; padding: 7px 12px; border-radius: 999px; font-size: 13px; }
-  .chip:hover { background: #334155; }
-
-  form { display: flex; gap: 10px; padding: 14px 16px 18px; border-top: 1px solid #1e293b; background: #111827; }
-  input {
-    flex: 1; padding: 13px 15px; border-radius: 999px; border: 1px solid #334155;
-    background: #0f172a; color: #e2e8f0; font-size: 15px; outline: none;
-  }
-  input:focus { border-color: #2563eb; }
-  #sendBtn { background: #2563eb; color: white; padding: 0 22px; border-radius: 999px; font-weight: 600; }
-  #sendBtn:hover { background: #1d4ed8; }
-  #sendBtn:disabled { opacity: .5; cursor: wait; }
 </style>
 </head>
 <body>
-<div class="app">
-  <header>
-    <div class="avatar">AI</div>
-    <div>
-      <h1>Kevin Ai</h1>
-      <p id="status">Connecting...</p>
+<div class="layout">
+  <aside aria-label="Dự án và đoạn chat">
+    <div class="brand"><div class="brand-icon">K</div><div><div class="brand-name">Kevin AI</div><div class="brand-caption">Bạn đồng hành sáng tạo ✨</div></div></div>
+    <div class="side-actions">
+      <button class="side-button" id="newChatBtn" type="button">＋ &nbsp;Chat mới</button>
+      <button class="side-button" id="newProjectBtn" type="button">▧ &nbsp;Tạo project</button>
     </div>
-    <div class="spacer"></div>
-    <button id="clearBtn" type="button">Clear chat</button>
-  </header>
-
-  <main id="chat"></main>
-
-  <div class="chips">
-    <button class="chip" type="button">Say hello</button>
-    <button class="chip" type="button">Tell me a joke</button>
-    <button class="chip" type="button">What can you do?</button>
-    <button class="chip" type="button">Explain AI simply</button>
-    <button class="chip" type="button">Write a haiku about the moon</button>
-  </div>
-
-  <form id="form">
-    <input id="input" placeholder="Type a message..." autocomplete="off" autofocus>
-    <button id="sendBtn" type="submit">Send</button>
-  </form>
+    <section><div class="project-heading"><span>Projects</span><button class="tiny-button" id="addProjectBtn" type="button" aria-label="Tạo project">＋</button></div><div id="projects"></div></section>
+    <section><div class="chats-title">Đoạn chat</div><div id="chats"></div></section>
+    <div class="side-note">Các project và cuộc trò chuyện được lưu trên thiết bị này.</div>
+  </aside>
+  <main>
+    <header>
+      <div class="avatar">K</div>
+      <div class="head-copy"><h1 id="chatTitle">Chat mới</h1><p id="status">Đang kết nối…</p></div>
+      <div class="head-spacer"></div>
+      <button class="header-button" id="headerNewChat" type="button">＋ Chat mới</button>
+    </header>
+    <section id="chat" aria-live="polite"></section>
+    <div class="composer-wrap">
+      <div class="attachment-preview" id="attachmentPreview"><img id="previewImage" alt="Ảnh đã chọn"><span id="fileName">Ảnh đã chọn</span><button class="remove-image" id="removeImage" type="button">Bỏ ảnh</button></div>
+      <form id="form">
+        <button class="tool-button" id="attachBtn" type="button" aria-label="Đính kèm ảnh" title="Đính kèm ảnh">＋</button>
+        <input id="fileInput" type="file" accept="image/*">
+        <input id="input" placeholder="Nhắn Kevin bất cứ điều gì…" autocomplete="off" aria-label="Tin nhắn">
+        <button class="tool-button" id="generateBtn" type="button" aria-pressed="false" title="Bật chế độ tạo ảnh">🎨 Tạo ảnh</button>
+        <button id="sendBtn" type="submit" aria-label="Gửi">➤</button>
+      </form>
+      <div class="hint">Gửi ảnh để Kevin xem cùng bạn, hoặc bật “Tạo ảnh” rồi mô tả điều bạn muốn ✨</div>
+    </div>
+  </main>
 </div>
-
 <script>
-  // ====== Settings you can change ======
-  const AI_NAME = "Kevin Ai"; // <-- change your AI's name here
-
+  const STORE_KEY = "kevin-ai-workspace-v2";
+  const AI_NAME = "Kevin AI";
   const chatEl = document.getElementById("chat");
-  const formEl = document.getElementById("form");
   const inputEl = document.getElementById("input");
   const sendBtn = document.getElementById("sendBtn");
   const statusEl = document.getElementById("status");
+  const fileInput = document.getElementById("fileInput");
+  const generateBtn = document.getElementById("generateBtn");
+  const attachmentPreview = document.getElementById("attachmentPreview");
+  let selectedImage = "";
+  let generating = false;
+  let state = loadState();
 
-  let history = []; // remembers the conversation
-
-  function setStatus(text, online) {
-    statusEl.textContent = text;
-    statusEl.className = online ? "online" : "";
-  }
-
-  function addMessage(text, who) {
-    const row = document.createElement("div");
-    row.className = "row " + who;
-
-    const avatar = document.createElement("div");
-    avatar.className = "mini-avatar";
-    avatar.textContent = who === "bot" ? "AI" : "You";
-
-    const bubble = document.createElement("div");
-    bubble.className = "bubble";
-    bubble.textContent = text; // textContent is safe: no HTML injection
-
-    row.append(avatar, bubble);
-    chatEl.appendChild(row);
-    chatEl.scrollTop = chatEl.scrollHeight;
-    return bubble;
-  }
-
-  // ----- Offline brain: works with no internet, no API -----
-  function offlineReply(raw) {
-    const t = raw.toLowerCase();
-    const now = new Date();
-    if (/(^|\b)(hi|hello|hey)\b/.test(t)) return `Hello! I'm ${AI_NAME}. How can I help you today?`;
-    if (t.includes("your name") || t.includes("who are you")) return `I'm ${AI_NAME}, a chatbot you created. Nice to meet you!`;
-    if (t.includes("joke")) return "Why did the computer go to the doctor?\n\nBecause it had a virus!";
-    if (t.includes("time")) return "It's " + now.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}) + " right now.";
-    if (t.includes("date") || t.includes("today")) return "Today is " + now.toLocaleDateString([], {weekday: "long", year: "numeric", month: "long", day: "numeric"}) + ".";
-    if (t.includes("what can you do") || t === "help") return "I can chat, answer questions, tell jokes, write poems and stories, and explain things simply. Try asking me something!";
-    if (t.includes("thank")) return "You're welcome!";
-    if (t.includes("bye")) return "Goodbye! Come back and chat anytime.";
-    if (t.includes("explain ai") || t.includes("what is ai")) return "AI is software that learns patterns from examples, so it can answer questions and do tasks that normally need a human brain.\n\nThink of it like a very fast student that has read millions of books.";
-    return "I'm offline in backup mode right now, so I understood only simple things like hello, joke, time, and help.\n\nOpen me with the server (python3 server.py) or check your internet, and I can answer almost anything.";
-  }
-
-  function buildPrompt(userText) {
-    const recent = history.slice(-6)
-      .map(m => (m.role === "user" ? "User" : "Assistant") + ": " + m.content)
-      .join("\n");
-    return "You are " + AI_NAME + ", a friendly AI assistant. Answer simply, clearly, and helpfully.\n\n" +
-           (recent ? recent + "\n" : "") + "User: " + userText + "\nAssistant:";
-  }
-
-  async function fetchWithTimeout(url, options, ms) {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), ms || 30000);
-    try { return await fetch(url, { ...options, signal: ctrl.signal }); }
-    finally { clearTimeout(timer); }
-  }
-
-  // Try 1: local server.py (best). Try 2: free AI API direct. Try 3: offline brain.
-  async function getAIReply(userText) {
-    const prompt = buildPrompt(userText);
-
-    if (location.protocol.startsWith("http")) {
-      try {
-        const res = await fetchWithTimeout("/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message: userText, history: history })
-        });
-        const data = await res.json();
-        if (data.reply) { setStatus("Online - real AI", true); return data.reply; }
-      } catch (e) { /* fall through */ }
-    }
-
+  function id() { return crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2); }
+  function newChat(title = "Chat mới") { return { id: id(), title, messages: [] }; }
+  function loadState() {
     try {
-      const url = "https://text.pollinations.ai/" + encodeURIComponent(prompt) + "?model=openai";
-      const res = await fetchWithTimeout(url, {}, 30000);
-      if (!res.ok) throw new Error("API error " + res.status);
-      const text = (await res.text()).trim();
-      if (text.startsWith("Free limit reached")) throw new Error("Rate limited");
-      if (text) { setStatus("Online - real AI", true); return text; }
-    } catch (e) { /* fall through */ }
-
-    setStatus("Offline backup mode", false);
-    return offlineReply(userText);
+      const saved = JSON.parse(localStorage.getItem(STORE_KEY));
+      if (saved && Array.isArray(saved.projects) && saved.projects.length) {
+        const projects = saved.projects.filter(p => p && Array.isArray(p.chats));
+        if (projects.length) return { projects, activeProjectId: saved.activeProjectId || projects[0].id, activeChatId: saved.activeChatId || projects[0].chats[0]?.id };
+      }
+    } catch (error) { console.warn("Could not load saved Kevin AI chats", error); }
+    const project = { id: id(), name: "Dự án đầu tiên", chats: [newChat()] };
+    return { projects: [project], activeProjectId: project.id, activeChatId: project.chats[0].id };
   }
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+    catch (error) { setStatus("Bộ nhớ máy gần đầy — chat hiện tại vẫn dùng được", false); }
+  }
+  function activeProject() { return state.projects.find(p => p.id === state.activeProjectId) || state.projects[0]; }
+  function activeChat() {
+    const project = activeProject();
+    return project.chats.find(c => c.id === state.activeChatId) || project.chats[0];
+  }
+  function setStatus(text, online) { statusEl.textContent = text; statusEl.className = online ? "online" : ""; }
 
-  async function send(text) {
-    const userText = text.trim();
-    if (!userText) return;
-
-    addMessage(userText, "user");
-    history.push({ role: "user", content: userText });
-
-    const typingBubble = addMessage("Thinking...", "bot");
-    typingBubble.classList.add("typing");
-    sendBtn.disabled = true;
-
-    const reply = await getAIReply(userText);
-
-    typingBubble.textContent = reply;
-    typingBubble.classList.remove("typing");
-    history.push({ role: "assistant", content: reply });
+  function renderNav() {
+    const projectsEl = document.getElementById("projects");
+    const chatsNav = document.getElementById("chats");
+    projectsEl.replaceChildren(); chatsNav.replaceChildren();
+    for (const project of state.projects) {
+      const button = document.createElement("button");
+      button.type = "button"; button.className = "project-button" + (project.id === state.activeProjectId ? " active" : "");
+      const dot = document.createElement("span"); dot.className = "project-dot";
+      const name = document.createElement("span"); name.textContent = project.name;
+      button.append(dot, name);
+      button.addEventListener("click", () => { state.activeProjectId = project.id; state.activeChatId = project.chats[0]?.id; if (!state.activeChatId) { const chat = newChat(); project.chats.push(chat); state.activeChatId = chat.id; } save(); render(); });
+      projectsEl.append(button);
+    }
+    const project = activeProject();
+    for (const chat of [...project.chats].reverse()) {
+      const button = document.createElement("button");
+      button.type = "button"; button.className = "chat-button" + (chat.id === state.activeChatId ? " active" : ""); button.textContent = chat.title; button.title = chat.title;
+      button.addEventListener("click", () => { state.activeChatId = chat.id; render(); });
+      chatsNav.append(button);
+    }
+  }
+  function appendMessage(message) {
+    const row = document.createElement("article"); row.className = "row " + (message.role === "user" ? "user" : "bot");
+    const avatar = document.createElement("div"); avatar.className = "mini-avatar"; avatar.textContent = message.role === "user" ? "Bạn" : "K";
+    const bubble = document.createElement("div"); bubble.className = "bubble";
+    if (message.image) { const image = document.createElement("img"); image.className = "message-image"; image.src = message.image; image.alt = message.alt || "Ảnh trong cuộc trò chuyện"; bubble.append(image); }
+    if (message.content) { const text = document.createElement("span"); text.textContent = message.content; bubble.append(text); }
+    row.append(avatar, bubble); chatEl.append(row); return bubble;
+  }
+  function render() {
+    renderNav();
+    const chat = activeChat();
+    document.getElementById("chatTitle").textContent = chat?.title || "Chat mới";
+    chatEl.replaceChildren();
+    if (!chat?.messages.length) {
+      const welcome = document.createElement("div"); welcome.className = "welcome";
+      const emoji = document.createElement("div"); emoji.className = "welcome-emoji"; emoji.textContent = "🌟";
+      const title = document.createElement("h2"); title.textContent = "Chào bạn! Mình là Kevin AI";
+      const copy = document.createElement("p"); copy.textContent = "Mình sẵn sàng trò chuyện, cùng bạn xem ảnh hoặc tạo một bức ảnh mới. Bạn muốn bắt đầu bằng điều gì nhỉ? 😊";
+      welcome.append(emoji, title, copy); chatEl.append(welcome);
+    } else for (const message of chat.messages) appendMessage(message);
     chatEl.scrollTop = chatEl.scrollHeight;
-    sendBtn.disabled = false;
-    inputEl.focus();
+  }
+  function addChat() {
+    const project = activeProject(); const chat = newChat(); project.chats.push(chat); state.activeChatId = chat.id; save(); render(); inputEl.focus();
+  }
+  function addProject() {
+    const name = window.prompt("Đặt tên cho project mới:");
+    if (!name || !name.trim()) return;
+    const chat = newChat(); const project = { id: id(), name: name.trim().slice(0, 50), chats: [chat] };
+    state.projects.push(project); state.activeProjectId = project.id; state.activeChatId = chat.id; save(); render(); inputEl.focus();
+  }
+  function readAndResize(file) {
+    return new Promise((resolve, reject) => {
+      if (!file.type.startsWith("image/")) return reject(new Error("Bạn chọn một file ảnh giúp mình nha."));
+      if (file.size > 12 * 1024 * 1024) return reject(new Error("Ảnh hơi lớn. Bạn chọn ảnh nhỏ hơn 12 MB nhé."));
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Mình chưa đọc được ảnh này."));
+      reader.onload = () => {
+        const image = new Image();
+        image.onerror = () => reject(new Error("Mình chưa mở được ảnh này."));
+        image.onload = () => {
+          const scale = Math.min(1, 1280 / Math.max(image.width, image.height));
+          const canvas = document.createElement("canvas"); canvas.width = Math.round(image.width * scale); canvas.height = Math.round(image.height * scale);
+          canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL("image/jpeg", 0.78));
+        };
+        image.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+  function showAttachment(data, name) {
+    selectedImage = data; document.getElementById("previewImage").src = data; document.getElementById("fileName").textContent = name;
+    attachmentPreview.classList.add("visible");
+  }
+  function clearAttachment() { selectedImage = ""; fileInput.value = ""; attachmentPreview.classList.remove("visible"); }
+  async function askAI(chat, text, image, mode) {
+    const response = await fetch("/chat", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ action:mode === "image" ? "generate-image" : "chat", message:text, image:image || "", history:chat.messages.slice(0, -1).filter(m => !m.image).slice(-10).map(m => ({role:m.role, content:m.content})) }) });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Kevin chưa trả lời được, bạn thử lại nhé.");
+    return data;
+  }
+  async function send() {
+    const text = inputEl.value.trim(); const image = selectedImage; const mode = generating ? "image" : "chat";
+    if (!text && !image) return;
+    const chat = activeChat(); if (!chat) return;
+    const userText = text || (image ? "Kevin ơi, xem bức ảnh này cùng mình nhé!" : "");
+    const shownText = mode === "image" ? `🎨 Tạo ảnh: ${userText}` : userText;
+    chat.messages.push({ role:"user", content:shownText, ...(image && mode === "chat" ? {image, alt:"Ảnh bạn gửi"} : {}) });
+    if (chat.title === "Chat mới") chat.title = userText.slice(0, 34) + (userText.length > 34 ? "…" : "");
+    inputEl.value = ""; clearAttachment(); save(); render();
+    const bubble = appendMessage({role:"assistant", content: mode === "image" ? "Đang vẽ cho bạn… ✨" : "Để Kevin nghĩ một chút nha… 💭"}); bubble.classList.add("typing");
+    sendBtn.disabled = true; generateBtn.disabled = true; setStatus(mode === "image" ? "Đang tạo ảnh…" : "Đang trò chuyện…", false);
+    try {
+      const result = await askAI(chat, userText, mode === "chat" ? image : "", mode);
+      const responseMessage = mode === "image" ? { role:"assistant", content:"Xong rồi nè! Mình tạo bức ảnh này cho bạn 🎨✨", image:result.image, alt:userText } : { role:"assistant", content:result.reply };
+      chat.messages.push(responseMessage); save();
+      if (activeChat()?.id === chat.id) render();
+      setStatus("Đang hoạt động · Cloudflare AI", true);
+    } catch (error) {
+      bubble.classList.remove("typing"); bubble.textContent = `Ôi, lần này mình chưa làm được 😥\n${error.message}`;
+      setStatus("Chưa kết nối được AI", false);
+    } finally { sendBtn.disabled = false; generateBtn.disabled = false; inputEl.focus(); }
   }
 
-  formEl.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const text = inputEl.value;
-    inputEl.value = "";
-    send(text);
+  document.getElementById("form").addEventListener("submit", event => { event.preventDefault(); send(); });
+  document.getElementById("newChatBtn").addEventListener("click", addChat);
+  document.getElementById("headerNewChat").addEventListener("click", addChat);
+  document.getElementById("newProjectBtn").addEventListener("click", addProject);
+  document.getElementById("addProjectBtn").addEventListener("click", addProject);
+  document.getElementById("attachBtn").addEventListener("click", () => fileInput.click());
+  document.getElementById("removeImage").addEventListener("click", clearAttachment);
+  fileInput.addEventListener("change", async () => {
+    const file = fileInput.files?.[0]; if (!file) return;
+    try { showAttachment(await readAndResize(file), file.name); }
+    catch (error) { setStatus(error.message, false); clearAttachment(); }
   });
-
-  document.querySelectorAll(".chip").forEach(chip => {
-    chip.addEventListener("click", () => send(chip.textContent));
+  generateBtn.addEventListener("click", () => {
+    generating = !generating; generateBtn.classList.toggle("selected", generating); generateBtn.setAttribute("aria-pressed", String(generating));
+    inputEl.placeholder = generating ? "Mô tả bức ảnh bạn muốn tạo…" : "Nhắn Kevin bất cứ điều gì…";
+    if (generating) { clearAttachment(); inputEl.focus(); }
   });
-
-  document.getElementById("clearBtn").addEventListener("click", () => {
-    history = [];
-    chatEl.innerHTML = "";
-    addMessage("Hi! I'm " + AI_NAME + ". Ask me anything.", "bot");
-  });
-
-  setStatus("Ready", true);
-  addMessage("Hi! I'm " + AI_NAME + ", your first AI chatbot.\n\nType a message below, or tap a suggestion.", "bot");
+  setStatus("Sẵn sàng trò chuyện", true); render();
 </script>
 </body>
 </html>
